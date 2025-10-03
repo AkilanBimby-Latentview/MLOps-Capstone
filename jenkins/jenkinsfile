@@ -1,0 +1,23 @@
+pipeline {
+  agent any
+  stages {
+    stage('CI - Test & Build Artifact') {
+      steps {
+        sh 'python3 -m pytest src/tests/'
+        sh 'docker build -t retail-api:${BUILD_ID} -f api/Dockerfile .'
+      }
+    }
+    stage('Governance & Approval') {
+      steps {
+        input message: "Model version ${env.BUILD_ID} passed tests. Approve deployment?", ok: "Deploy", submitter: "admin"
+      }
+    }
+    stage('CD - Deploy to Production') {
+      steps {
+        sh 'docker stop retail-predictor || true'
+        sh 'docker rm retail-predictor || true'
+        sh "docker run -d -p 8090:8000 --name retail-predictor retail-api:${env.BUILD_ID}"
+      }
+    }
+  }
+}
